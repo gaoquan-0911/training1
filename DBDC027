@@ -1,0 +1,639 @@
+000010*****   DBDC027  ｼﾖｳﾍﾞﾂ ｼﾞﾂｾｷ ﾌｱｲﾙ ﾖﾙﾊﾞｯﾁｼﾖﾘ         *****                
+000020*    MASUDA                      <4ﾘﾝ ｺｳｼﾞﾖｳ ｼｽﾃﾑ>       *                
+000030*****                                                *****                
+000040*    ONLINE ｼﾕｳﾘﾖｳｺﾞ ｼﾖｳﾍﾞﾂ ｼﾞﾂｾｷ ﾌｱｲﾙ ﾆ ﾖｸｹﾞﾂｹｲｶｸ ﾄﾘｺﾐ  *                
+000050*    ｹﾞﾂﾏﾂ ﾊ ｾﾞﾝｹﾞﾂﾏﾂｼﾝﾄﾞ ｹｲｻﾝ ｽﾙ                        *                
+000060*                                                        *                
+000070**********************************************************                
+000080************************************************************************  
+000090* 履歴                                                                    
+000100*  2020/11/30 041759  ABLOK   対応                                        
+000110*  2017/05/30 041759  PB－TC  月末処理不具合対応                          
+000120*                         第１計画ラインが２で実績計上されており          
+000130*                         第２計画ラインがスペースの時に月末進度計算      
+000140*                         及び、実績のクリアがされない不具合を修正        
+000150*  2017/04/07 041759  PB－TC  対応                                        
+000160************************************************************************  
+000170                                                                          
+000180 ID DIVISION.                                                             
+000190 PROGRAM-ID. DBDC027.                                                     
+000200                                                                          
+000210 ENVIRONMENT DIVISION.                                                    
+000220 CONFIGURATION SECTION.                                                   
+000230 SOURCE-COMPUTER.    HITAC-M.                                             
+000240 OBJECT-COMPUTER.    HITAC-M.                                             
+000250                                                                          
+000260 INPUT-OUTPUT SECTION.                                                    
+000270 FILE-CONTROL.                                                            
+000280*****************************************************                     
+000290 DATA DIVISION.                                                           
+000300 SUBSCHEMA  SECTION.                                                      
+000310     DB  EBDC027   WITHIN  BBM091                                         
+000320         STATUS    IS      DB-CODE.                                       
+000330*****************************************************                     
+000340 FILE SECTION.                                                            
+000350                                                                          
+000360 WORKING-STORAGE SECTION.                                                 
+000370                                                                          
+000380 77  END-FG                  PIC X(03).                                   
+000390 77  END-FG2                 PIC X(03).                                   
+000400 77  W-CNT                   PIC 9(05)   COMP-3.                          
+000410 77  W-CNT2                  PIC 9(05)   COMP-3.                          
+000420 77  R-CNT                   PIC 9(05)   COMP-3.                          
+000430 01  WF-MSG                  PIC X(01)   VALUE SPACE.                     
+000440 01  WF-MSGM                 PIC X(01)   VALUE SPACE.                     
+000450 01  SHIYO-KEY               PIC X(5).                                    
+000460 01 WORK-PARAM.                                                           
+000470     02  SYORI-TANII.                                                     
+000480       03  C-SYORI           PIC X(8).                                    
+000490       03  FILLER            PIC X(72).                                   
+000500     02  C-PARAM.                                                         
+000510       03  JISSSEKI-DATE.                                                 
+000520           05  C-YYYYMM.                                                  
+000530               07  C-YYYY    PIC X(4).                                    
+000540               07  C-MM      PIC X(2).                                    
+000550           05  FILLER        PIC X(74).                                   
+000560 01  C-S                     PIC X    VALUE SPACE.                        
+000570 01  DATE-YYMMDD.                                                         
+000580     02  DATE-YY             PIC X(2).                                    
+000590     02  R-DATE-YY REDEFINES DATE-YY PIC 9(2).                            
+000600     02  DATE-MM             PIC X(2).                                    
+000610     02  R-DATE-MM REDEFINES DATE-MM PIC 9(2).                            
+000620     02  FILLER              PIC X(2).                                    
+000630 01  C-MM-ANS                PIC X(2).                                    
+000640                                                                          
+000650 01  UM09-CTRL.                                                           
+000660     02  UM09-KOJYO          PIC X(1).                                    
+000670     02  UM09-CODE.                                                       
+000680       03  UM09-SYURUI       PIC X(1).                                    
+000690       03  FILLER            PIC X(4).                                    
+000700 01  M09-REC    COPY   RDBM091.                                           
+000710 01  K-REC      COPY   RDBM651.                                           
+000720                                                                          
+000730 01  DB-CODE                 PIC X(05).                                   
+000740                                                                          
+000750 01  XDMCALF COPY DCMCALF.                                                
+000760                                                                          
+000770 01  PROGD   COPY PROGD.                                                  
+000780                                                                          
+000790******************************************************                    
+000800 PROCEDURE DIVISION.                                                      
+000810******************************************************                    
+000820                                                                          
+000830                                                                          
+000840     ACCEPT WORK-PARAM.                                                   
+000850     IF        C-SYORI = 'GETUMATU'  THEN MOVE 'G' TO C-S                 
+000860       ELSE IF C-SYORI = 'DAILY   '  THEN MOVE 'D' TO C-S                 
+000870            ELSE DISPLAY '#### ｼﾖﾘ ﾊ ﾃﾞ-ﾘ-ﾊﾞﾂﾁ ｶ OR ｹﾞﾂﾏﾂｼﾖﾘ ｶ '          
+000880                         '#### ｺﾀｴ ﾃﾞ-ﾘ- ---> D  ｹﾞﾂﾏﾂ ---> G  '          
+000890                         UPON CONSOLE                                     
+000900                 ACCEPT  C-S FROM CONSOLE.                                
+000910                                                                          
+000920 SYORI-TANII-CHECK.                                                       
+000930     IF C-S = 'G' OR 'D'                                                  
+000940        THEN NEXT SENTENCE                                                
+000950        ELSE DISPLAY '#### ｼﾖﾘ ﾉ ｼﾃｲ ｴﾗ- ## ﾃﾞ-ﾘ- = D ｹﾞﾂﾏﾂ = G '         
+000960                     '## ﾖｸ ｶｸﾆﾝｼﾃ ｻｲﾄﾞ ｲﾝﾌﾟﾂﾄ ｽﾙｺﾄ ####'                 
+000970                     UPON CONSOLE                                         
+000980             ACCEPT  C-S FROM CONSOLE                                     
+000990             GO TO SYORI-TANII-CHECK.                                     
+001000                                                                          
+001010                                                                          
+001020     ACCEPT DATE-YYMMDD FROM DATE.                                        
+001030                                                                          
+001040     IF C-S = 'G'                                                         
+001050        THEN  ADD 1  TO R-DATE-MM.                                        
+001060     IF       R-DATE-MM = 13                                              
+001070        THEN MOVE 01 TO R-DATE-MM                                         
+001080             ADD  01 TO R-DATE-YY.                                        
+001090                                                                          
+001100     IF   C-MM  IS NOT NUMERIC                                            
+001110          THEN DISPLAY '### ｹﾞﾂﾄﾞ ﾊﾟﾗﾒ-ﾀ- ｴﾗ- ### ' C-MM                  
+001120                       ' ﾀﾀﾞｼｲ ｹﾞﾂﾄﾞ ｵ ﾀｲﾌﾟｲﾝ ｾﾖ ###'                     
+001130                       UPON CONSOLE                                       
+001140               MOVE '20'    TO  C-YYYY(1:2)                               
+001150               MOVE DATE-YY TO  C-YYYY(3:2)                               
+001160               PERFORM MM-REQUEST-RTN.                                    
+001170 MM-CHECK.                                                                
+001180     IF C-MM = DATE-MM                                                    
+001190        THEN GO TO MR01                                                   
+001200        ELSE                                                              
+001210             MOVE '20'    TO  C-YYYY(1:2)                                 
+001220             MOVE DATE-YY TO  C-YYYY(3:2)                                 
+001230             DISPLAY '##### ｹｲｶｸｹﾞﾂﾄﾞ ' C-MM ' ﾃﾞ OK ｶ ? #####'           
+001240                     '  OK ﾏﾀﾊ ﾀﾀﾞｼｲ ｹﾞﾂﾄﾞ ｵ ﾀｲﾌﾟｲﾝ #####'                
+001250             UPON CONSOLE.                                                
+001260             ACCEPT  C-MM-ANS FROM CONSOLE.                               
+001270             IF C-MM-ANS = 'OK'                                           
+001280                THEN GO TO MR01.                                          
+001290             IF C-MM-ANS IS NOT NUMERIC                                   
+001300                THEN DISPLAY '## ｹﾞﾂﾄﾞ ｶﾞ ｵｶｼｲ... ｻｲﾄﾞ ｲﾝﾌﾟﾂﾄ ##'         
+001310                     UPON CONSOLE                                         
+001320                     PERFORM MM-REQUEST-RTN                               
+001330                     GO TO MM-CHECK                                       
+001340                ELSE MOVE C-MM-ANS TO C-MM                                
+001350                     GO TO MM-CHECK.                                      
+001360 MR01.                                                                    
+001370***  DISPLAY '### ｹｲｶｸ ﾄﾘｺﾐYM = ' C-YYYYMM UPON CONSOLE.                  
+001380                                                                          
+001390     MOVE SPACE    TO END-FG.                                             
+001400     MOVE ZERO     TO R-CNT.                                              
+001410     MOVE 'DBDC027' TO PROG-NAME.                                         
+001420     NULLIFY CURRENT SBM0911.                                             
+001430                                                                          
+001440     FETCH FOR UPDATE NEXT SBM0911.                                       
+001450                                                                          
+001460     IF DB-CODE   = '00100'                                               
+001470      THEN                                                                
+001480       MOVE 'END' TO END-FG                                               
+001490      ELSE                                                                
+001500       IF DB-CODE   NOT = '00000'                                         
+001510        THEN                                                              
+001520         CALL 'XSDSCHK' USING PROGD FETCH-S  DB-CODE SBM0911              
+001530        ELSE                                                              
+001540         ADD 1 TO R-CNT                                                   
+001550         MOVE SBM0911 TO M09-REC.                                         
+001560                                                                          
+001570     PERFORM  UNTIL END-FG = 'END'                                        
+001580       PERFORM  SYORI-RTN                                                 
+001590     END-PERFORM.                                                         
+001600                                                                          
+001610     DISPLAY '### DBDC027 ｼﾖｳﾍﾞﾂ ｼﾞﾂｾｷ-F ｼﾖﾘｹﾝｽｳ = ' R-CNT                
+001620       UPON CONSOLE.                                                      
+001630                                                                          
+001640                                                                          
+001650     STOP RUN.                                                            
+001660                                                                          
+001670******************************************************                    
+001680 MM-REQUEST-RTN  SECTION.                                                 
+001690*----------------------------------------------------*                    
+001700                                                                          
+001710     ACCEPT C-MM-ANS FROM CONSOLE.                                        
+001720     IF C-MM-ANS IS NOT NUMERIC                                           
+001730        THEN DISPLAY '## ｹﾞﾂﾄﾞ ｶﾞ ｵｶｼｲ... ｻｲﾄﾞ ｲﾝﾌﾟﾂﾄ ##'                 
+001740             UPON CONSOLE                                                 
+001750             GO TO MM-REQUEST-RTN.                                        
+001760     MOVE C-MM-ANS TO C-MM.                                               
+001770 MM-REQUEST-RTN-X.                                                        
+001780     EXIT.                                                                
+001790                                                                          
+001800******************************************************                    
+001810 SYORI-RTN  SECTION.                                                      
+001820*----------------------------------------------------*                    
+001830                                                                          
+001840***** ﾃﾞ-ﾘ- ﾃﾞﾊ ﾄｳｹﾞﾂｹｲｶｸ ﾉ ﾄﾘｺﾐ ﾉﾐ (CLEAR-RTN SKIP)                      
+001850***** ｹﾞﾂﾏﾂ ﾃﾞﾊ ｾﾞﾝｹﾞﾂﾏﾂ ﾙｲｹｲｻ ｵ ｻﾝｼﾕﾂｺﾞ ﾄｳｹﾞﾂ(ｱﾀﾗｼｲ.ﾂｷ)ｹｲｶｸ ﾄﾘｺﾐ         
+001860                                                                          
+001870     IF C-S = 'G'                                                         
+001880       THEN                                                               
+001890         PERFORM CLEAR-RTN                                                
+001900           VARYING  W-CNT FROM 1 BY 1 UNTIL W-CNT > 11                    
+001910     END-IF.                                                              
+001920                                                                          
+001930     PERFORM KEIKAKU-RTN.                                                 
+001940                                                                          
+001950     MOVE M09-REC TO SBM0911.                                             
+001960     MODIFY SBM0911.                                                      
+001970                                                                          
+001980     IF DB-CODE   NOT = '00000'                                           
+001990      THEN                                                                
+002000       CALL 'XSDSCHK' USING PROGD MODIFY-S DB-CODE SBM0911                
+002010                                                        UM09-CTRL.        
+002020                                                                          
+002030     FETCH FOR UPDATE NEXT SBM0911.                                       
+002040                                                                          
+002050     IF DB-CODE   = '00100'                                               
+002060      THEN                                                                
+002070       MOVE 'END' TO END-FG                                               
+002080      ELSE                                                                
+002090       IF DB-CODE   NOT = '00000'                                         
+002100        THEN                                                              
+002110         CALL 'XSDSCHK' USING PROGD FETCH-S  DB-CODE SBM0911              
+002120        ELSE                                                              
+002130         ADD 1 TO R-CNT                                                   
+002140         MOVE SBM0911 TO M09-REC.                                         
+002150                                                                          
+002160 SYORI-RTN-X.                                                             
+002170     EXIT.                                                                
+002180                                                                          
+002190******************************************************                    
+002200 CLEAR-RTN  SECTION.                                                      
+002210*---- ｹﾞﾂﾏﾂ ﾀﾞｹﾉ ｼｮﾘ --------------------------------*                    
+002220     IF WF-MSGM = SPACE                                                   
+002230       THEN                                                               
+002240       DISPLAY '*** DBDC027 ｹﾞﾂﾏﾂ ﾀﾞｹﾉ ｼﾖﾘ ｾﾞﾝｹﾞﾂﾏﾂ ﾙｲｹｲｻ ｻﾝｼﾕﾂ'          
+002250         UPON CONSOLE                                                     
+002260         MOVE  '1'  TO  WF-MSGM                                           
+002270     END-IF.                                                              
+002280*                                                                         
+002290*AS*20170407                                                              
+002300     IF W-CNT NOT = 11                                                    
+002310      THEN                                                                
+002320        COMPUTE  NON-ZENGETS-SHINDO (W-CNT, 1) =                          
+002330                 NON-ZENGETS-SHINDO (W-CNT, 1)                            
+002340               + NON-TOTAL-JISEKI   (W-CNT, 1)                            
+002350               - NON-TOTAL-PLAN     (W-CNT, 1)                            
+002360                                                                          
+002370        COMPUTE   NON-ZENGETS-SHINDO (W-CNT, 2) =                         
+002380                  NON-ZENGETS-SHINDO (W-CNT, 2)                           
+002390                + NON-TOTAL-JISEKI   (W-CNT, 2)                           
+002400                - NON-TOTAL-PLAN     (W-CNT, 2)                           
+002410                                                                          
+002420        MOVE ZERO TO NON-TOTAL-PLAN     (W-CNT, 1)                        
+002430                     NON-TOTAL-PLAN     (W-CNT, 2)                        
+002440                     NON-TOTAL-JISEKI   (W-CNT, 1)                        
+002450                     NON-TOTAL-JISEKI   (W-CNT, 2)                        
+002460                     NON-SHIFT-JISEKI   (W-CNT, 1 1)                      
+002470                     NON-SHIFT-JISEKI   (W-CNT, 1 2)                      
+002480                     NON-SHIFT-JISEKI   (W-CNT, 1 3)                      
+002490                     NON-SHIFT-JISEKI   (W-CNT, 2 1)                      
+002500                     NON-SHIFT-JISEKI   (W-CNT, 2 2)                      
+002510                     NON-SHIFT-JISEKI   (W-CNT, 2 3)                      
+002520     END-IF.                                                              
+002530                                                                          
+002540     IF W-CNT = 11                                                        
+002550       THEN                                                               
+002560         IF  NON-LINE  (W-CNT, 1) = '1'                                   
+002570           THEN                                                           
+002580              COMPUTE  NON-ZENGETS-SHINDO (W-CNT, 1) =                    
+002590                       NON-ZENGETS-SHINDO (W-CNT, 1)                      
+002600                     + NON-ZENGETS-SHINDO (W-CNT, 2)                      
+002610                     + NON-TOTAL-JISEKI   (W-CNT, 1)                      
+002620                     + NON-TOTAL-JISEKI   (W-CNT, 2)                      
+002630                     - NON-TOTAL-PLAN     (W-CNT, 1)                      
+002640                     - NON-TOTAL-PLAN     (W-CNT, 2)                      
+002650                                                                          
+002660              MOVE ZERO TO NON-TOTAL-PLAN (W-CNT, 1)                      
+002670                       NON-TOTAL-PLAN     (W-CNT, 2)                      
+002680                       NON-TOTAL-JISEKI   (W-CNT, 1)                      
+002690                       NON-TOTAL-JISEKI   (W-CNT, 2)                      
+002700                       NON-SHIFT-JISEKI   (W-CNT, 1 1)                    
+002710                       NON-SHIFT-JISEKI   (W-CNT, 1 2)                    
+002720                       NON-SHIFT-JISEKI   (W-CNT, 1 3)                    
+002730                       NON-SHIFT-JISEKI   (W-CNT, 2 1)                    
+002740                       NON-SHIFT-JISEKI   (W-CNT, 2 2)                    
+002750                       NON-SHIFT-JISEKI   (W-CNT, 2 3)                    
+002760           ELSE                                                           
+002770*RS*20170530                                                              
+002780*            IF  NON-LINE  (W-CNT, 2) = '1'                               
+002790             IF  NON-LINE  (W-CNT, 2) = '1' OR  SPACE                     
+002800*RE*20170530                                                              
+002810               THEN                                                       
+002820                  COMPUTE  NON-ZENGETS-SHINDO (W-CNT, 2) =                
+002830                           NON-ZENGETS-SHINDO (W-CNT, 2)                  
+002840                         + NON-ZENGETS-SHINDO (W-CNT, 1)                  
+002850                         + NON-TOTAL-JISEKI   (W-CNT, 2)                  
+002860                         + NON-TOTAL-JISEKI   (W-CNT, 1)                  
+002870                         - NON-TOTAL-PLAN     (W-CNT, 2)                  
+002880                         - NON-TOTAL-PLAN     (W-CNT, 1)                  
+002890                 MOVE ZERO TO NON-TOTAL-PLAN  (W-CNT, 1)                  
+002900                           NON-TOTAL-PLAN     (W-CNT, 2)                  
+002910                           NON-TOTAL-JISEKI   (W-CNT, 1)                  
+002920                           NON-TOTAL-JISEKI   (W-CNT, 2)                  
+002930                           NON-SHIFT-JISEKI   (W-CNT, 1 1)                
+002940                           NON-SHIFT-JISEKI   (W-CNT, 1 2)                
+002950                           NON-SHIFT-JISEKI   (W-CNT, 1 3)                
+002960                           NON-SHIFT-JISEKI   (W-CNT, 2 1)                
+002970                           NON-SHIFT-JISEKI   (W-CNT, 2 2)                
+002980                           NON-SHIFT-JISEKI   (W-CNT, 2 3)                
+002990               ELSE                                                       
+003000                  CONTINUE                                                
+003010             END-IF                                                       
+003020         END-IF                                                           
+003030     END-IF.                                                              
+003040*                                                                         
+003050     IF AB-CODE(1:1) = 'E'                                                
+003060       THEN                                                               
+003070         IF  W-CNT = 9 OR 10                                              
+003080           THEN                                                           
+003090             MOVE ZERO TO NON-ZENGETS-SHINDO (W-CNT,1)                    
+003100                          NON-ZENGETS-SHINDO (W-CNT,2)                    
+003110         END-IF                                                           
+003120     END-IF.                                                              
+003130*                                                                         
+003140 CLEAR-RTN-X.                                                             
+003150     EXIT.                                                                
+003160                                                                          
+003170******************************************************                    
+003180 KEIKAKU-RTN  SECTION.                                                    
+003190*----------------------------------------------------*                    
+003200     IF WF-MSG = SPACE                                                    
+003210       THEN                                                               
+003220         DISPLAY '*** DBDC027 ﾄｳｹﾞﾂｹｲｶｸ ﾉ ﾄﾘｺﾐ ﾀｲｼｮｳYM=' C-YYYYMM         
+003230         UPON CONSOLE                                                     
+003240         MOVE  '1'  TO  WF-MSG                                            
+003250     END-IF.                                                              
+003260                                                                          
+003270*  KEIKAKU CLEAR                                                          
+003280     PERFORM VARYING W-CNT FROM 1 BY 1 UNTIL W-CNT > 11                   
+003290       MOVE  ZERO  TO  NON-TOTAL-PLAN (W-CNT 1)                           
+003300                       NON-TOTAL-PLAN (W-CNT 2)                           
+003310     END-PERFORM.                                                         
+003320*  KEY SET                                                                
+003330     INITIALIZE K-REC.                                                    
+003340     MOVE M09-CTRL   TO UM09-CTRL.                                        
+003350     MOVE UM09-KOJYO TO KOJYO      OF K-REC.                              
+003360     MOVE C-YYYYMM   TO KEIKAKU-YM OF K-REC.                              
+003370     MOVE UM09-CODE  TO SHIYO-CODE OF K-REC.                              
+003380     MOVE SPACE      TO END-FG2.                                          
+003390*  FIRST REC FETCH                                                        
+003400     PERFORM KEIKAKU-FIRST-READ-RTN.                                      
+003410     IF END-FG2 NOT = SPACE                                               
+003420        THEN                                                              
+003430          GO TO KEIKAKU-RTN-X                                             
+003440     END-IF.                                                              
+003450                                                                          
+003460     PERFORM KEIKAKU-SET-RTN UNTIL END-FG2 NOT = SPACE.                   
+003470                                                                          
+003480 KEIKAKU-RTN-X.                                                           
+003490     EXIT.                                                                
+003500******************************************************                    
+003510 KEIKAKU-SET-RTN  SECTION.                                                
+003520*----------------------------------------------------*                    
+003530     EVALUATE KOTEI OF K-REC                                              
+003540       WHEN 'WB-OK'                                                       
+003550*        WB-ON ﾍ    INDEX=1                                               
+003560         IF    NON-LINE (1 1) = SPACE                                     
+003570           AND NON-LINE (1 2) = SPACE                                     
+003580           AND KLINE OF K-REC NOT = SPACE                                 
+003590           THEN                                                           
+003600             MOVE  KLINE OF K-REC TO  NON-LINE (1 1)                      
+003610         END-IF                                                           
+003620         IF KLINE OF K-REC = NON-LINE (1 1)                               
+003630           THEN                                                           
+003640             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(1 1)            
+003650         END-IF                                                           
+003660         IF KLINE OF K-REC = NON-LINE (1 2)                               
+003670           THEN                                                           
+003680             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(1 2)            
+003690         END-IF                                                           
+003700*        WB-OK ﾍ    INDEX=2                                               
+003710         IF    NON-LINE (2 1) = SPACE                                     
+003720           AND NON-LINE (2 2) = SPACE                                     
+003730           AND KLINE OF K-REC NOT = SPACE                                 
+003740           THEN                                                           
+003750             MOVE  KLINE OF K-REC TO  NON-LINE (2 1)                      
+003760         END-IF                                                           
+003770         IF KLINE OF K-REC = NON-LINE (2 1)                               
+003780           THEN                                                           
+003790             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(2 1)            
+003800         END-IF                                                           
+003810         IF KLINE OF K-REC = NON-LINE (2 2)                               
+003820           THEN                                                           
+003830             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(2 2)            
+003840         END-IF                                                           
+003850       WHEN 'PB-OK'                                                       
+003860*        PB-ON ﾍ    INDEX=4                                               
+003870         IF    NON-LINE (4 1) = SPACE                                     
+003880           AND NON-LINE (4 2) = SPACE                                     
+003890           AND KLINE OF K-REC NOT = SPACE                                 
+003900           THEN                                                           
+003910             MOVE  KLINE OF K-REC TO  NON-LINE (4 1)                      
+003920         END-IF                                                           
+003930         IF KLINE OF K-REC = NON-LINE (4 1)                               
+003940           THEN                                                           
+003950             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(4 1)            
+003960         END-IF                                                           
+003970         IF KLINE OF K-REC = NON-LINE (4 2)                               
+003980           THEN                                                           
+003990             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(4 2)            
+004000         END-IF                                                           
+004010*AS*20170407                                                              
+004020*        PB-TC ﾍ    INDEX=11                                              
+004030         IF    NON-LINE (11 1)    = SPACE                                 
+004040           AND NON-LINE (11 2)    = SPACE                                 
+004050           THEN                                                           
+004060             MOVE  '1'                  TO NON-LINE      (11 1)           
+004070             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(11 1)           
+004080           ELSE                                                           
+004090             IF NON-LINE (11 1)   = '1'                                   
+004100               THEN                                                       
+004110                 ADD KEIKAKU-TOTAL OF K-REC TO                            
+004120                                   NON-TOTAL-PLAN(11 1)                   
+004130               ELSE                                                       
+004140                 IF    NON-LINE (11,1)  = '2'                             
+004150                   AND NON-LINE (11,2)  = '1' OR SPACE                    
+004160                   THEN                                                   
+004170                     EVALUATE  NON-LINE (11,2)                            
+004180                       WHEN  SPACE                                        
+004190                        MOVE  '1'       TO NON-LINE      (11 2)           
+004200                        ADD KEIKAKU-TOTAL OF K-REC TO                     
+004210                                           NON-TOTAL-PLAN(11 2)           
+004220                       WHEN  '1'                                          
+004230                        ADD KEIKAKU-TOTAL OF K-REC TO                     
+004240                                           NON-TOTAL-PLAN(11 2)           
+004250                     END-EVALUATE                                         
+004260                 END-IF                                                   
+004270             END-IF                                                       
+004280         END-IF                                                           
+004290                                                                          
+004300*AE*20170407                                                              
+004310*        PB-OK ﾍ    INDEX=5                                               
+004320         IF    NON-LINE (5 1) = SPACE                                     
+004330           AND NON-LINE (5 2) = SPACE                                     
+004340           AND KLINE OF K-REC NOT = SPACE                                 
+004350           THEN                                                           
+004360             MOVE  KLINE OF K-REC TO  NON-LINE (5 1)                      
+004370         END-IF                                                           
+004380         IF KLINE OF K-REC = NON-LINE (5 1)                               
+004390           THEN                                                           
+004400             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(5 1)            
+004410         END-IF                                                           
+004420         IF KLINE OF K-REC = NON-LINE (5 2)                               
+004430           THEN                                                           
+004440             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(5 2)            
+004450         END-IF                                                           
+004460       WHEN 'AB-OK'                                                       
+004470*        AB-ON ﾍ    INDEX=7                                               
+004480         IF    NON-LINE (7 1) = SPACE                                     
+004490           AND NON-LINE (7 2) = SPACE                                     
+004500           AND KLINE OF K-REC NOT = SPACE                                 
+004510           THEN                                                           
+004520             MOVE  KLINE OF K-REC TO  NON-LINE (7 1)                      
+004530         END-IF                                                           
+004540         IF KLINE OF K-REC = NON-LINE (7 1)                               
+004550           THEN                                                           
+004560             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(7 1)            
+004570         END-IF                                                           
+004580         IF KLINE OF K-REC = NON-LINE (7 2)                               
+004590           THEN                                                           
+004600             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(7 2)            
+004610         END-IF                                                           
+004620*AS*20201130*                                                             
+004630*        ABLOK ﾍ    INDEX=3                                               
+004640         IF    NON-LINE (3 1) = SPACE                                     
+004650           AND NON-LINE (3 2) = SPACE                                     
+004660           AND KLINE OF K-REC NOT = SPACE                                 
+004670           THEN                                                           
+004680             MOVE  KLINE OF K-REC TO  NON-LINE (3 1)                      
+004690         END-IF                                                           
+004700         IF KLINE OF K-REC = NON-LINE (3 1)                               
+004710           THEN                                                           
+004720             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(3 1)            
+004730         END-IF                                                           
+004740         IF KLINE OF K-REC = NON-LINE (3 2)                               
+004750           THEN                                                           
+004760             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(3 2)            
+004770         END-IF                                                           
+004780*AE*20201130*                                                             
+004790*        AB-OK ﾍ    INDEX=9                                               
+004800         IF    NON-LINE (9 1) = SPACE                                     
+004810           AND NON-LINE (9 2) = SPACE                                     
+004820           AND KLINE OF K-REC NOT = SPACE                                 
+004830           THEN                                                           
+004840             MOVE  KLINE OF K-REC TO  NON-LINE (9 1)                      
+004850         END-IF                                                           
+004860         IF KLINE OF K-REC = NON-LINE (9 1)                               
+004870           THEN                                                           
+004880             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(9 1)            
+004890         END-IF                                                           
+004900         IF KLINE OF K-REC = NON-LINE (9 2)                               
+004910           THEN                                                           
+004920             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(9 2)            
+004930         END-IF                                                           
+004940*        FC-OK ﾍ    INDEX=10                                              
+004950         IF    NON-LINE (10 1) = SPACE                                    
+004960           AND NON-LINE (10 2) = SPACE                                    
+004970           AND KLINE OF K-REC NOT = SPACE                                 
+004980           THEN                                                           
+004990             MOVE  KLINE OF K-REC TO  NON-LINE (10 1)                     
+005000         END-IF                                                           
+005010         IF KLINE OF K-REC = NON-LINE (10 1)                              
+005020           THEN                                                           
+005030             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(10 1)           
+005040         END-IF                                                           
+005050         IF KLINE OF K-REC = NON-LINE (10 2)                              
+005060           THEN                                                           
+005070             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(10 2)           
+005080         END-IF                                                           
+005090       WHEN 'EG-OK'                                                       
+005100         PERFORM  EGOK-PLANSET-RTN                                        
+005110     END-EVALUATE.                                                        
+005120                                                                          
+005130     PERFORM KEIKAKU-READ-RTN.                                            
+005140 KEIKAKU-SET-RTNX.                                                        
+005150     EXIT.                                                                
+005160******************************************************                    
+005170 KEIKAKU-FIRST-READ-RTN  SECTION.                                         
+005180*----------------------------------------------------*                    
+005190     FETCH FIRST SBM6511 WHERE BM65-CTRL >= M65-CTRL.                     
+005200                                                                          
+005210     IF DB-CODE   = '00100'                                               
+005220      THEN                                                                
+005230       MOVE 'END' TO END-FG2                                              
+005240      ELSE                                                                
+005250       IF DB-CODE   NOT = '00000'                                         
+005260        THEN                                                              
+005270         CALL 'XSDSCHK' USING PROGD FETCH-S  DB-CODE SBM6511              
+005280                                             M65-CTRL                     
+005290        ELSE                                                              
+005300          MOVE SBM6511 TO K-REC                                           
+005310          IF    UM09-KOJYO = KOJYO      OF K-REC                          
+005320            AND C-YYYYMM   = KEIKAKU-YM OF K-REC                          
+005330            AND UM09-CODE  = SHIYO-CODE OF K-REC                          
+005340            THEN                                                          
+005350              CONTINUE                                                    
+005360            ELSE                                                          
+005370              MOVE 'END'   TO END-FG2                                     
+005380          END-IF                                                          
+005390       END-IF                                                             
+005400     END-IF.                                                              
+005410 KEIKAKU-FIRST-READ-RTNX.                                                 
+005420     EXIT.                                                                
+005430******************************************************                    
+005440 KEIKAKU-READ-RTN  SECTION.                                               
+005450*----------------------------------------------------*                    
+005460     FETCH NEXT SBM6511 WHERE BM65-CTRL > M65-CTRL.                       
+005470                                                                          
+005480     IF DB-CODE   = '00100'                                               
+005490      THEN                                                                
+005500       MOVE 'END' TO END-FG2                                              
+005510      ELSE                                                                
+005520       IF DB-CODE   NOT = '00000'                                         
+005530        THEN                                                              
+005540         CALL 'XSDSCHK' USING PROGD FETCH-S  DB-CODE SBM6511              
+005550                                             M65-CTRL                     
+005560        ELSE                                                              
+005570          MOVE SBM6511 TO K-REC                                           
+005580          IF    UM09-KOJYO = KOJYO      OF K-REC                          
+005590            AND C-YYYYMM   = KEIKAKU-YM OF K-REC                          
+005600            AND UM09-CODE  = SHIYO-CODE OF K-REC                          
+005610            THEN                                                          
+005620              CONTINUE                                                    
+005630            ELSE                                                          
+005640              MOVE 'END'   TO END-FG2                                     
+005650          END-IF                                                          
+005660       END-IF                                                             
+005670     END-IF.                                                              
+005680                                                                          
+005690 KEIKAKU-READ-RTNX.                                                       
+005700     EXIT.                                                                
+005710******************************************************                    
+005720 EGOK-PLANSET-RTN  SECTION.                                               
+005730*----------------------------------------------------*                    
+005740     EVALUATE TRUE                                                        
+005750       WHEN UM09-SYURUI = 'E'                                             
+005760*        EG-OK ﾍ    INDEX=8                                               
+005770         IF    NON-LINE (8 1) = SPACE                                     
+005780           AND NON-LINE (8 2) = SPACE                                     
+005790           AND KLINE OF K-REC NOT = SPACE                                 
+005800           THEN                                                           
+005810             MOVE  KLINE OF K-REC TO  NON-LINE (8 1)                      
+005820         END-IF                                                           
+005830         IF KLINE OF K-REC = NON-LINE (8 1)                               
+005840           THEN                                                           
+005850             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(8 1)            
+005860         END-IF                                                           
+005870         IF KLINE OF K-REC = NON-LINE (8 2)                               
+005880           THEN                                                           
+005890             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(8 2)            
+005900         END-IF                                                           
+005910*        AB-OK ﾍ    INDEX=9                                               
+005920*DEL     IF    NON-LINE (9 1) = SPACE                                     
+005930*DEL       AND NON-LINE (9 2) = SPACE                                     
+005940*DEL       AND KLINE OF K-REC NOT = SPACE                                 
+005950*DEL       THEN                                                           
+005960*DEL         MOVE  KLINE OF K-REC TO  NON-LINE (9 1)                      
+005970*DEL     END-IF                                                           
+005980*DEL     IF KLINE OF K-REC = NON-LINE (9 1)                               
+005990*DEL       THEN                                                           
+006000*DEL         ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(9 1)            
+006010*DEL     END-IF                                                           
+006020*DEL     IF KLINE OF K-REC = NON-LINE (9 2)                               
+006030*DEL       THEN                                                           
+006040*DEL         ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(9 2)            
+006050*DEL     END-IF                                                           
+006060*        FC-OK ﾍ    INDEX=10                                              
+006070*DEL     IF    NON-LINE (10 1) = SPACE                                    
+006080*DEL       AND NON-LINE (10 2) = SPACE                                    
+006090*DEL       AND KLINE OF K-REC NOT = SPACE                                 
+006100*DEL       THEN                                                           
+006110*DEL         MOVE  KLINE OF K-REC TO  NON-LINE (10 1)                     
+006120*DEL     END-IF                                                           
+006130*DEL     IF KLINE OF K-REC = NON-LINE (10 1)                              
+006140*DEL       THEN                                                           
+006150*DEL         ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(10 1)           
+006160*DEL     END-IF                                                           
+006170*DEL     IF KLINE OF K-REC = NON-LINE (10 2)                              
+006180*DEL       THEN                                                           
+006190*DEL         ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(10 2)           
+006200*DEL     END-IF                                                           
+006210       WHEN UM09-SYURUI >= '1' AND UM09-SYURUI <= '9'                     
+006220*        EG-OK ﾍ    INDEX=8                                               
+006230         IF    NON-LINE (8 1) = SPACE                                     
+006240           AND NON-LINE (8 2) = SPACE                                     
+006250           AND KLINE OF K-REC NOT = SPACE                                 
+006260           THEN                                                           
+006270             MOVE  KLINE OF K-REC TO  NON-LINE (8 1)                      
+006280         END-IF                                                           
+006290         IF KLINE OF K-REC = NON-LINE (8 1)                               
+006300           THEN                                                           
+006310             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(8 1)            
+006320         END-IF                                                           
+006330         IF KLINE OF K-REC = NON-LINE (8 2)                               
+006340           THEN                                                           
+006350             ADD KEIKAKU-TOTAL OF K-REC TO NON-TOTAL-PLAN(8 2)            
+006360         END-IF                                                           
+006370     END-EVALUATE.                                                        
+006380 EGOK-PLANSET-RTNX.                                                       
+006390     EXIT.                                                                
