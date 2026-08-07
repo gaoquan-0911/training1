@@ -105,7 +105,10 @@
 001050        THEN  ADD 1  TO R-DATE-MM.                                        
 001060     IF       R-DATE-MM = 13                                              
 001070        THEN MOVE 01 TO R-DATE-MM                                         
-001080             ADD  01 TO R-DATE-YY.                                        
+001080             ADD  01 TO R-DATE-YY.
+
+           MOVE '2026'  TO  C-YYYY.
+           MOVE '03'    TO  C-MM.                                        
 001090                                                                          
 001100     IF   C-MM  IS NOT NUMERIC                                            
 001110          THEN DISPLAY '### ¹ÞÂÄÞ Êß×Ò-À- ´×- ### ' C-MM                  
